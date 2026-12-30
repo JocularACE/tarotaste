@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'tarotaste-v2.0.0';
+var CACHE_NAME = 'tarotaste-v2.1.0';
 var PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -55,6 +55,25 @@ self.addEventListener('fetch', function (event) {
       if (cached) {
         return cached;
       }
+      if (req.mode === 'navigate') {
+        return caches.match('./index.html', { ignoreSearch: true }).then(function (indexCached) {
+          if (indexCached) return indexCached;
+          return caches.match('./', { ignoreSearch: true }).then(function (rootCached) {
+            if (rootCached) return rootCached;
+            return fetch(req).then(function (response) {
+              if (response && response.status === 200 && response.type === 'basic') {
+                var clone = response.clone();
+                caches.open(CACHE_NAME).then(function (cache) {
+                  cache.put(req, clone);
+                });
+              }
+              return response;
+            }).catch(function () {
+              return new Response('Offline', { status: 503, statusText: 'Offline' });
+            });
+          });
+        });
+      }
       return fetch(req).then(function (response) {
         if (response && response.status === 200 && response.type === 'basic') {
           var clone = response.clone();
@@ -64,9 +83,6 @@ self.addEventListener('fetch', function (event) {
         }
         return response;
       }).catch(function () {
-        if (req.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
         return new Response('Offline', { status: 503, statusText: 'Offline' });
       });
     })

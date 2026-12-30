@@ -77,6 +77,25 @@
           </div>
         </div>
 
+        <!-- 本机离线状态与 iOS 添加到主屏幕指引 -->
+        <div class="pwa-status-card" id="pwa-status-card">
+          <div class="pwa-status-row">
+            <span class="pwa-status-pill" id="pwa-offline-badge">正在缓存到本机…</span>
+            <button type="button" class="pwa-guide-toggle" id="btn-toggle-pwa-guide">iPhone 离线装法</button>
+          </div>
+          <div class="pwa-install-guide" id="pwa-install-guide">
+            <p class="pwa-guide-title">📱 2 步装进 iPhone 桌面（断网秒开 · 永久存记录）</p>
+            <ol class="pwa-guide-steps">
+              <li>用 iPhone <strong>Safari</strong> 打开本页，点底部<strong>「分享」</strong>按钮（方框向上箭头）</li>
+              <li>往下滑点<strong>「添加到主屏幕」</strong>，之后断网或开飞行模式直接点桌面猫猫图标即可</li>
+            </ol>
+            <div class="pwa-guide-foot">
+              <span class="pwa-guide-note">注：iOS「文件」App 直接预览本地 HTML 会清空记录，加到主屏幕才能永久留档。</span>
+              <button type="button" class="pwa-guide-dismiss" id="btn-dismiss-pwa-guide">知道了</button>
+            </div>
+          </div>
+        </div>
+
         <!-- 提问输入与场景胶囊 -->
         <div class="ask-card">
           <div class="question-box">
@@ -268,6 +287,8 @@
         <p class="drawer-sub" id="history-count-label">本地离线保存 · 0 条</p>
       </div>
       <div class="drawer-head-actions">
+        <input type="file" id="input-import-history" accept=".json,application/json" hidden>
+        <button type="button" class="text-link-btn" id="btn-import-history">导入</button>
         <button type="button" class="text-link-btn" id="btn-export-history">导出</button>
         <button type="button" class="icon-btn" id="btn-close-history" aria-label="关闭历史记录">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">

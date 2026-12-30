@@ -1728,6 +1728,119 @@ summary:focus-visible {
   color: var(--ink);
 }
 
+/* 本机离线状态与 iOS 添加到主屏幕指引卡 */
+.pwa-status-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pwa-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pwa-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--surface-elevated);
+  border: 1px solid var(--line);
+  line-height: 1.4;
+}
+
+.pwa-status-pill.is-ready {
+  color: var(--pass);
+  background: var(--pass-soft);
+  border-color: var(--pass);
+}
+
+.pwa-guide-toggle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 3px 6px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.pwa-guide-toggle:active {
+  background: var(--accent-soft);
+}
+
+.pwa-install-guide {
+  background: var(--bg);
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pwa-guide-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.pwa-guide-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.pwa-guide-steps li + li {
+  margin-top: 2px;
+}
+
+.pwa-guide-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pwa-guide-note {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  flex: 1;
+}
+
+.pwa-guide-dismiss {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  padding: 5px 12px;
+  border-radius: 999px;
+  line-height: 1.3;
+}
+
+.pwa-guide-dismiss:active {
+  background: var(--accent-bright);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1800,6 +1913,25 @@ summary:focus-visible {
           </div>
           <div class="mascot-sticker-wrap" aria-hidden="true">
             <img id="img-mascot-hero" class="mascot-sticker" alt="" width="108" height="108">
+          </div>
+        </div>
+
+        <!-- 本机离线状态与 iOS 添加到主屏幕指引 -->
+        <div class="pwa-status-card" id="pwa-status-card">
+          <div class="pwa-status-row">
+            <span class="pwa-status-pill" id="pwa-offline-badge">正在缓存到本机…</span>
+            <button type="button" class="pwa-guide-toggle" id="btn-toggle-pwa-guide">iPhone 离线装法</button>
+          </div>
+          <div class="pwa-install-guide" id="pwa-install-guide">
+            <p class="pwa-guide-title">📱 2 步装进 iPhone 桌面（断网秒开 · 永久存记录）</p>
+            <ol class="pwa-guide-steps">
+              <li>用 iPhone <strong>Safari</strong> 打开本页，点底部<strong>「分享」</strong>按钮（方框向上箭头）</li>
+              <li>往下滑点<strong>「添加到主屏幕」</strong>，之后断网或开飞行模式直接点桌面猫猫图标即可</li>
+            </ol>
+            <div class="pwa-guide-foot">
+              <span class="pwa-guide-note">注：iOS「文件」App 直接预览本地 HTML 会清空记录，加到主屏幕才能永久留档。</span>
+              <button type="button" class="pwa-guide-dismiss" id="btn-dismiss-pwa-guide">知道了</button>
+            </div>
           </div>
         </div>
 
@@ -1994,6 +2126,8 @@ summary:focus-visible {
         <p class="drawer-sub" id="history-count-label">本地离线保存 · 0 条</p>
       </div>
       <div class="drawer-head-actions">
+        <input type="file" id="input-import-history" accept=".json,application/json" hidden>
+        <button type="button" class="text-link-btn" id="btn-import-history">导入</button>
         <button type="button" class="text-link-btn" id="btn-export-history">导出</button>
         <button type="button" class="icon-btn" id="btn-close-history" aria-label="关闭历史记录">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -5513,7 +5647,12 @@ summary:focus-visible {
   var STORAGE_KEY_HISTORY = 'tarotaste_history_v1';
   var STORAGE_KEY_THEME = 'tarotaste_theme_v2';
   var STORAGE_KEY_REVERSED = 'tarotaste_allow_reversed_v1';
+  var STORAGE_KEY_PWA_GUIDE_DISMISSED = 'tarotaste_pwa_guide_dismissed_v1';
+  var IDB_NAME = 'tarotaste_offline_db';
+  var IDB_STORE = 'kv';
+  var IDB_HISTORY_KEY = 'history_v1';
   var MAX_HISTORY = 200;
+  var deletedHistoryIds = {};
 
   var RNG = root.TaroTaste.RNG;
   var CARDS = root.TaroTaste.CARDS;
@@ -5536,7 +5675,9 @@ summary:focus-visible {
     noteOpen: false,
     history: [],
     theme: 'light',
-    isDemo: false
+    isDemo: false,
+    swReady: false,
+    guideOpen: true
   };
 
   var els = {};
@@ -5555,6 +5696,11 @@ summary:focus-visible {
     els.viewReveal = document.getElementById('view-reveal');
 
     els.imgMascotHero = document.getElementById('img-mascot-hero');
+    els.pwaStatusCard = document.getElementById('pwa-status-card');
+    els.pwaOfflineBadge = document.getElementById('pwa-offline-badge');
+    els.btnTogglePwaGuide = document.getElementById('btn-toggle-pwa-guide');
+    els.pwaInstallGuide = document.getElementById('pwa-install-guide');
+    els.btnDismissPwaGuide = document.getElementById('btn-dismiss-pwa-guide');
     els.inputQuestion = document.getElementById('input-question');
     els.btnClearQuestion = document.getElementById('btn-clear-question');
     els.intentChips = document.getElementById('intent-chips');
@@ -5596,6 +5742,8 @@ summary:focus-visible {
     els.backdrop = document.getElementById('drawer-backdrop');
     els.drawerHistory = document.getElementById('drawer-history');
     els.btnCloseHistory = document.getElementById('btn-close-history');
+    els.btnImportHistory = document.getElementById('btn-import-history');
+    els.inputImportHistory = document.getElementById('input-import-history');
     els.btnExportHistory = document.getElementById('btn-export-history');
     els.historyCountLabel = document.getElementById('history-count-label');
     els.historyList = document.getElementById('history-list');
@@ -5688,6 +5836,155 @@ summary:focus-visible {
     renderIntentChips();
   }
 
+  function isStandaloneMode() {
+    return Boolean(
+      (root.navigator && root.navigator.standalone) ||
+      (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches)
+    );
+  }
+
+  function isIOSDevice() {
+    var ua = (root.navigator && root.navigator.userAgent) || '';
+    var platform = (root.navigator && root.navigator.platform) || '';
+    var touchPoints = (root.navigator && root.navigator.maxTouchPoints) || 0;
+    return /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+  }
+
+  function requestPersistentStorage() {
+    try {
+      if (root.navigator && root.navigator.storage && typeof root.navigator.storage.persist === 'function') {
+        root.navigator.storage.persist().catch(function () {});
+      }
+    } catch (e) {
+      // 忽略不支持的浏览器
+    }
+  }
+
+  var offlineDbPromise = null;
+  function openOfflineDB() {
+    if (offlineDbPromise) return offlineDbPromise;
+    if (!root.indexedDB || typeof root.Promise !== 'function') {
+      return null;
+    }
+    offlineDbPromise = new root.Promise(function (resolve) {
+      try {
+        var req = root.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = function (evt) {
+          var db = evt.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = function () {
+          resolve(req.result);
+        };
+        req.onerror = function () {
+          offlineDbPromise = null;
+          resolve(null);
+        };
+      } catch (e) {
+        offlineDbPromise = null;
+        resolve(null);
+      }
+    });
+    return offlineDbPromise;
+  }
+
+  function idbGet(key) {
+    var p = openOfflineDB();
+    if (!p) return Promise.resolve(null);
+    return p.then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, 'readonly');
+          var req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
+          req.onerror = function () { resolve(null); };
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    });
+  }
+
+  function idbSet(key, value) {
+    var p = openOfflineDB();
+    if (!p) return Promise.resolve(false);
+    return p.then(function (db) {
+      if (!db) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(value, key);
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    });
+  }
+
+  function mergeHistoryRecords(primary, secondary, deletedMap) {
+    var byId = {};
+    var del = deletedMap || {};
+
+    function ingest(list) {
+      if (!Array.isArray(list)) return;
+      for (var i = 0; i < list.length; i++) {
+        var rec = list[i];
+        if (!rec || !rec.id || del[rec.id]) continue;
+        if (!Array.isArray(rec.cards) || rec.cards.length !== 3) continue;
+        var prev = byId[rec.id];
+        if (!prev) {
+          byId[rec.id] = rec;
+        } else {
+          var recTime = Date.parse(rec.updatedAt || rec.createdAt || '') || 0;
+          var prevTime = Date.parse(prev.updatedAt || prev.createdAt || '') || 0;
+          var recNoteLen = (rec.note || '').length;
+          var prevNoteLen = (prev.note || '').length;
+          if (recTime > prevTime || (recTime === prevTime && recNoteLen > prevNoteLen)) {
+            byId[rec.id] = rec;
+          }
+        }
+      }
+    }
+
+    ingest(primary);
+    ingest(secondary);
+
+    var merged = Object.keys(byId).map(function (k) { return byId[k]; });
+    merged.sort(function (a, b) {
+      var ta = Date.parse(a.createdAt || '') || 0;
+      var tb = Date.parse(b.createdAt || '') || 0;
+      return tb - ta;
+    });
+    return merged.slice(0, MAX_HISTORY);
+  }
+
+  function updateOfflineStatusUI() {
+    if (!els.pwaOfflineBadge) return;
+    var count = state.history.length;
+    var proto = (root.location && root.location.protocol) || '';
+    if (state.swReady) {
+      els.pwaOfflineBadge.textContent = '✓ 本机离线已就绪 · 本地记录 ' + count + ' 条';
+      els.pwaOfflineBadge.classList.add('is-ready');
+    } else if (proto === 'file:') {
+      els.pwaOfflineBadge.textContent = '单文件离线模式 · 本地记录 ' + count + ' 条';
+      els.pwaOfflineBadge.classList.remove('is-ready');
+    } else {
+      els.pwaOfflineBadge.textContent = '正在缓存到本机… · 记录 ' + count + ' 条';
+      els.pwaOfflineBadge.classList.remove('is-ready');
+    }
+    if (els.pwaInstallGuide) {
+      els.pwaInstallGuide.hidden = !state.guideOpen;
+    }
+    if (els.btnTogglePwaGuide) {
+      els.btnTogglePwaGuide.textContent = state.guideOpen ? '收起装法' : 'iPhone 离线装法';
+    }
+  }
+
   function loadHistory() {
     var raw = safeStorageGet(STORAGE_KEY_HISTORY);
     if (!raw) return [];
@@ -5701,11 +5998,46 @@ summary:focus-visible {
 
   function saveHistory() {
     if (state.isDemo) return;
-    safeStorageSet(STORAGE_KEY_HISTORY, JSON.stringify(state.history.slice(0, MAX_HISTORY)));
+    var sliced = state.history.slice(0, MAX_HISTORY);
+    safeStorageSet(STORAGE_KEY_HISTORY, JSON.stringify(sliced));
+    idbSet(IDB_HISTORY_KEY, sliced);
+    updateOfflineStatusUI();
+  }
+
+  function hydrateHistoryFromIDB() {
+    if (state.isDemo) return;
+    idbGet(IDB_HISTORY_KEY).then(function (idbList) {
+      if (!Array.isArray(idbList) || idbList.length === 0) {
+        if (state.history.length > 0) {
+          idbSet(IDB_HISTORY_KEY, state.history.slice(0, MAX_HISTORY));
+        }
+        return;
+      }
+      var merged = mergeHistoryRecords(state.history, idbList, deletedHistoryIds);
+      var changed = merged.length !== state.history.length;
+      if (!changed) {
+        for (var i = 0; i < merged.length; i++) {
+          if (merged[i].id !== state.history[i].id || (merged[i].note || '') !== (state.history[i].note || '')) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      state.history = merged;
+      if (changed) {
+        safeStorageSet(STORAGE_KEY_HISTORY, JSON.stringify(merged));
+        idbSet(IDB_HISTORY_KEY, merged);
+        if (els.drawerHistory && !els.drawerHistory.hidden) {
+          renderHistoryList();
+        }
+        updateOfflineStatusUI();
+      }
+    });
   }
 
   function recordReading(reading) {
     if (state.isDemo) return;
+    reading.updatedAt = reading.updatedAt || new Date().toISOString();
     state.history.unshift(reading);
     if (state.history.length > MAX_HISTORY) {
       state.history = state.history.slice(0, MAX_HISTORY);
@@ -6128,12 +6460,15 @@ summary:focus-visible {
 
   function handleNoteInput() {
     if (!state.currentReading) return;
+    var nowIso = new Date().toISOString();
     state.currentReading.note = els.inputNote.value;
+    state.currentReading.updatedAt = nowIso;
     var target = state.history.find(function (item) {
       return item.id === state.currentReading.id;
     });
     if (target) {
       target.note = state.currentReading.note;
+      target.updatedAt = nowIso;
       saveHistory();
     }
     els.noteSaveStatus.textContent = '已保存';
@@ -6197,6 +6532,35 @@ summary:focus-visible {
     }).join('');
   }
 
+  function handleImportHistory(file) {
+    if (!file || typeof FileReader !== 'function') return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result || ''));
+        var incoming = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
+        if (!incoming) throw new Error('格式无效');
+        var valid = incoming.filter(function (rec) {
+          return rec && rec.id && Array.isArray(rec.cards) && rec.cards.length === 3;
+        });
+        if (valid.length === 0) {
+          els.historyCountLabel.textContent = '导入失败 · 未找到有效记录';
+          return;
+        }
+        state.history = mergeHistoryRecords(state.history, valid, deletedHistoryIds);
+        saveHistory();
+        renderHistoryList();
+        els.historyCountLabel.textContent = '已导入合并 · 共 ' + state.history.length + ' 条';
+      } catch (e) {
+        els.historyCountLabel.textContent = '导入失败 · JSON 格式有误';
+      }
+    };
+    reader.onerror = function () {
+      els.historyCountLabel.textContent = '导入失败 · 无法读取文件';
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
   function handleExportHistory() {
     if (state.history.length === 0) return;
     var payload = JSON.stringify({
@@ -6205,16 +6569,39 @@ summary:focus-visible {
       count: state.history.length,
       records: state.history
     }, null, 2);
+    var fileName = 'tarotaste-history-' + new Date().toISOString().slice(0, 10) + '.json';
 
-    var blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'tarotaste-history-' + new Date().toISOString().slice(0, 10) + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    function triggerDownload() {
+      var blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    if (isIOSDevice() && typeof File === 'function' && root.navigator && typeof root.navigator.canShare === 'function' && typeof root.navigator.share === 'function') {
+      try {
+        var shareFile = new File([payload], fileName, { type: 'application/json' });
+        if (root.navigator.canShare({ files: [shareFile] })) {
+          root.navigator.share({
+            files: [shareFile],
+            title: '韦特三牌记录备份'
+          }).catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            triggerDownload();
+          });
+          return;
+        }
+      } catch (e) {
+        // 回退至常规下载
+      }
+    }
+
+    triggerDownload();
   }
 
   function updateAuditPanel() {
@@ -6281,6 +6668,32 @@ summary:focus-visible {
     els.btnCloseHistory.addEventListener('click', closeDrawers);
     els.btnCloseRng.addEventListener('click', closeDrawers);
     els.backdrop.addEventListener('click', closeDrawers);
+
+    if (els.btnTogglePwaGuide) {
+      els.btnTogglePwaGuide.addEventListener('click', function () {
+        state.guideOpen = !state.guideOpen;
+        updateOfflineStatusUI();
+      });
+    }
+
+    if (els.btnDismissPwaGuide) {
+      els.btnDismissPwaGuide.addEventListener('click', function () {
+        state.guideOpen = false;
+        safeStorageSet(STORAGE_KEY_PWA_GUIDE_DISMISSED, '1');
+        updateOfflineStatusUI();
+      });
+    }
+
+    if (els.btnImportHistory && els.inputImportHistory) {
+      els.btnImportHistory.addEventListener('click', function () {
+        els.inputImportHistory.value = '';
+        els.inputImportHistory.click();
+      });
+      els.inputImportHistory.addEventListener('change', function () {
+        var file = els.inputImportHistory.files && els.inputImportHistory.files[0];
+        if (file) handleImportHistory(file);
+      });
+    }
 
     els.btnExportHistory.addEventListener('click', handleExportHistory);
     els.btnRunSelftest.addEventListener('click', handleRunSelftest);
@@ -6360,6 +6773,7 @@ summary:focus-visible {
       var delBtn = e.target.closest('.history-del');
       if (delBtn) {
         var delId = delBtn.getAttribute('data-del');
+        deletedHistoryIds[delId] = true;
         state.history = state.history.filter(function (item) { return item.id !== delId; });
         saveHistory();
         renderHistoryList();
@@ -6512,9 +6926,19 @@ summary:focus-visible {
     if (!('serviceWorker' in navigator)) return;
     var proto = root.location && root.location.protocol;
     if (proto !== 'https:' && proto !== 'http:') return;
-    navigator.serviceWorker.register('./sw.js').catch(function () {
+    if (navigator.serviceWorker.controller) {
+      state.swReady = true;
+      updateOfflineStatusUI();
+    }
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {
       // 离线打开或本地文件环境静默跳过
     });
+    if (navigator.serviceWorker.ready && typeof navigator.serviceWorker.ready.then === 'function') {
+      navigator.serviceWorker.ready.then(function () {
+        state.swReady = true;
+        updateOfflineStatusUI();
+      }).catch(function () {});
+    }
   }
 
   function init() {
@@ -6532,11 +6956,15 @@ summary:focus-visible {
     }
 
     state.history = loadHistory();
+    state.guideOpen = !(isStandaloneMode() || safeStorageGet(STORAGE_KEY_PWA_GUIDE_DISMISSED) === '1');
+    updateOfflineStatusUI();
     renderIntentChips();
     setSpread('decision');
     shuffleDeck(false);
     bindEvents();
     applyDemoModeIfRequested();
+    requestPersistentStorage();
+    hydrateHistoryFromIDB();
     registerServiceWorkerIfSupported();
   }
 
