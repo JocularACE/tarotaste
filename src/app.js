@@ -2,18 +2,20 @@
   'use strict';
 
   var STORAGE_KEY_HISTORY = 'tarotaste_history_v1';
-  var STORAGE_KEY_THEME = 'tarotaste_theme_v1';
+  var STORAGE_KEY_THEME = 'tarotaste_theme_v2';
   var STORAGE_KEY_REVERSED = 'tarotaste_allow_reversed_v1';
   var MAX_HISTORY = 200;
 
   var RNG = root.TaroTaste.RNG;
   var CARDS = root.TaroTaste.CARDS;
+  var CatAssets = root.TaroTaste.CatAssets || {};
   var CardArt = root.TaroTaste.CardArt;
   var Spreads = root.TaroTaste.Spreads;
 
   var state = {
     view: 'setup', // 'setup' | 'reveal'
     spreadId: 'decision',
+    intentPreset: 'auto',
     allowReversed: true,
     question: '',
     shuffledDeck: [],
@@ -24,7 +26,7 @@
     focusMode: 'single', // 'single' | 'all'
     noteOpen: false,
     history: [],
-    theme: 'dark',
+    theme: 'light',
     isDemo: false
   };
 
@@ -43,8 +45,10 @@
     els.viewSetup = document.getElementById('view-setup');
     els.viewReveal = document.getElementById('view-reveal');
 
+    els.imgMascotHero = document.getElementById('img-mascot-hero');
     els.inputQuestion = document.getElementById('input-question');
     els.btnClearQuestion = document.getElementById('btn-clear-question');
+    els.intentChips = document.getElementById('intent-chips');
     els.spreadSelector = document.getElementById('spread-selector');
     els.spreadDesc = document.getElementById('spread-desc');
     els.btnToggleReversed = document.getElementById('btn-toggle-reversed');
@@ -56,13 +60,15 @@
     els.btnBlindDraw = document.getElementById('btn-blind-draw');
     els.btnReshuffle = document.getElementById('btn-reshuffle');
 
+    els.revealIntentBadge = document.getElementById('reveal-intent-badge');
     els.revealSpreadName = document.getElementById('reveal-spread-name');
     els.revealTime = document.getElementById('reveal-time');
     els.revealQuestion = document.getElementById('reveal-question');
     els.cardsStage = document.getElementById('cards-stage');
     els.revealPrompt = document.getElementById('reveal-prompt');
-    els.btnRevealAll = document.getElementById('btn-reveal-all');
+    els.btnFlipAll = document.getElementById('btn-flip-all');
     els.interpPanel = document.getElementById('interpretation-panel');
+    els.verdictHeroCard = document.getElementById('verdict-hero-card');
     els.tabFocusSingle = document.getElementById('tab-focus-single');
     els.tabFocusAll = document.getElementById('tab-focus-all');
     els.interpHint = document.getElementById('interp-hint');
@@ -107,7 +113,7 @@
     try {
       if (root.localStorage) root.localStorage.setItem(key, value);
     } catch (e) {
-      // 无痕模式或存储受限环境静默降级
+      // 无痕模式静默降级
     }
   }
 
@@ -135,12 +141,42 @@
   }
 
   function applyTheme(theme) {
-    state.theme = theme === 'light' ? 'light' : 'dark';
+    state.theme = theme === 'dark' ? 'dark' : 'light';
     els.html.setAttribute('data-theme', state.theme);
-    els.metaTheme.setAttribute('content', state.theme === 'light' ? '#F1ECDE' : '#141311');
-    els.iconSun.hidden = state.theme === 'light';
+    els.metaTheme.setAttribute('content', state.theme === 'dark' ? '#1F151B' : '#FFF5F7');
+    // 亮色下显示月亮按钮提示可切暗夜，暗色下显示太阳按钮提示可切樱奶
     els.iconMoon.hidden = state.theme === 'dark';
+    els.iconSun.hidden = state.theme === 'light';
     safeStorageSet(STORAGE_KEY_THEME, state.theme);
+  }
+
+  function initMascotImages() {
+    if (els.imgMascotHero && CatAssets.mascotHero) {
+      els.imgMascotHero.src = CatAssets.mascotHero;
+    }
+  }
+
+  function renderIntentChips() {
+    var presets = Spreads.INTENT_PRESETS || [];
+    els.intentChips.innerHTML = presets.map(function (p) {
+      var active = p.id === state.intentPreset;
+      return '<button type="button" class="intent-chip' + (active ? ' is-active' : '') + '" data-intent="' + escapeHtml(p.id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+        '<span aria-hidden="true">' + escapeHtml(p.icon) + '</span>' +
+        '<span>' + escapeHtml(p.label) + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function setIntentPreset(intentId) {
+    state.intentPreset = intentId || 'auto';
+    var preset = Spreads.getIntentPreset(state.intentPreset);
+    if (els.inputQuestion && preset && preset.placeholder) {
+      els.inputQuestion.setAttribute('placeholder', preset.placeholder);
+    }
+    if (state.intentPreset === 'either_or' && state.spreadId !== 'choice') {
+      setSpread('choice');
+    }
+    renderIntentChips();
   }
 
   function loadHistory() {
@@ -185,7 +221,7 @@
     } else {
       renderRibbon();
       renderSlots();
-      els.shuffleMeta.textContent = '已洗牌 · ' + nowStr;
+      els.shuffleMeta.textContent = '已洗牌 · 78 张猫猫就绪';
     }
   }
 
@@ -271,6 +307,7 @@
       createdAt: draw.audit.timestamp,
       question: state.question.trim(),
       spreadId: state.spreadId,
+      intentPreset: state.intentPreset,
       allowReversed: state.allowReversed,
       cards: draw.cards,
       audit: draw.audit,
@@ -279,7 +316,7 @@
 
     state.currentReading = reading;
     state.view = 'reveal';
-    state.selectedCardIndex = 0;
+    state.selectedCardIndex = 2; // 默认选中最关键的「建议走向 / 结论」牌
     state.focusMode = 'single';
     state.noteOpen = Boolean(reading.note && reading.note.trim());
     state.flipped = existingReading ? [true, true, true] : [false, false, false];
@@ -296,16 +333,83 @@
     state.view = viewName;
     els.viewSetup.hidden = viewName !== 'setup';
     els.viewReveal.hidden = viewName !== 'reveal';
-    if (viewName === 'setup') {
+    if (viewName === 'setup' || viewName === 'reveal') {
       root.scrollTo({ top: 0, behavior: 'auto' });
     }
+  }
+
+  function renderVerdictHero(analysis, allFlipped, flippedCount) {
+    var cardEl = els.verdictHeroCard;
+    if (!cardEl) return;
+
+    cardEl.classList.remove('tone-positive', 'tone-caution', 'tone-negative');
+
+    if (!allFlipped) {
+      cardEl.innerHTML =
+        '<div class="verdict-pending">' +
+          '<p class="verdict-pending-title">已翻开 ' + flippedCount + ' / 3 张牌</p>' +
+          '<p class="verdict-pending-sub">翻满 3 张立刻揭晓猫猫的最终拍板结论！</p>' +
+          '<button type="button" class="btn btn-primary btn-block" id="btn-verdict-flip-rest">🐾 直接翻开剩下的牌</button>' +
+        '</div>';
+      var quickBtn = document.getElementById('btn-verdict-flip-rest');
+      if (quickBtn) {
+        quickBtn.addEventListener('click', handleRevealAll);
+      }
+      return;
+    }
+
+    var v = analysis.verdict;
+    cardEl.classList.add('tone-' + (v.tone || 'caution'));
+
+    var stickerSrc = v.tone === 'positive'
+      ? (CatAssets.verdictYes || CatAssets.mascotHero || '')
+      : (CatAssets.verdictCaution || CatAssets.mascotHero || '');
+
+    var actionsHtml = (v.actions || []).map(function (act) {
+      return '<li>' + escapeHtml(act) + '</li>';
+    }).join('');
+
+    var matrixHtml = (v.quickMatrix || []).map(function (item) {
+      return '<div class="quick-pill">' +
+        '<span class="quick-pill-label">' + escapeHtml(item.label) + '</span>' +
+        '<span class="quick-pill-val">' + escapeHtml(item.value) + '</span>' +
+      '</div>';
+    }).join('');
+
+    cardEl.innerHTML =
+      '<div class="verdict-top">' +
+        '<div class="verdict-head-copy">' +
+          '<div class="verdict-badge-row">' +
+            '<span class="verdict-badge">' + escapeHtml(v.badge) + '</span>' +
+            '<span class="mono-meta">' + escapeHtml(v.intentLabel) + '</span>' +
+          '</div>' +
+          '<h2 class="verdict-headline">' + escapeHtml(v.headline) + '</h2>' +
+        '</div>' +
+        (stickerSrc
+          ? '<div class="verdict-sticker-box" aria-hidden="true"><img class="verdict-sticker-img" src="' + stickerSrc + '" alt="" width="88" height="88"></div>'
+          : '') +
+      '</div>' +
+      '<div class="meter-block">' +
+        '<div class="meter-labels"><span>顺风指数</span><span class="mono">' + v.meterPct + '%</span></div>' +
+        '<div class="meter-track"><div class="meter-fill" style="width:' + v.meterPct + '%"></div></div>' +
+      '</div>' +
+      '<p class="verdict-summary">' + escapeHtml(v.summary) + '</p>' +
+      '<div class="verdict-actions-box">' +
+        '<div class="verdict-actions-title">接下来直接这么做</div>' +
+        '<ol class="verdict-action-list">' + actionsHtml + '</ol>' +
+      '</div>' +
+      '<div class="quick-matrix">' + matrixHtml + '</div>';
   }
 
   function renderRevealView() {
     var r = state.currentReading;
     if (!r) return;
     var spread = Spreads.getSpread(r.spreadId);
+    var detected = Spreads.detectQuestionIntent(r.question || '', r.spreadId, r.intentPreset || 'auto');
 
+    if (els.revealIntentBadge) {
+      els.revealIntentBadge.textContent = detected.label;
+    }
     els.revealSpreadName.textContent = spread.name;
     els.revealTime.textContent = formatDateTime(r.createdAt);
 
@@ -359,24 +463,37 @@
   function renderInterpretation() {
     var r = state.currentReading;
     var spread = Spreads.getSpread(r.spreadId);
-    var analysis = Spreads.analyzeReading(r.spreadId, r.cards, CARDS);
+    var analysis = Spreads.analyzeReading(
+      r.spreadId,
+      r.cards,
+      CARDS,
+      r.question || '',
+      r.intentPreset || 'auto'
+    );
+
+    var flippedCount = state.flipped.filter(Boolean).length;
+    var allFlipped = flippedCount === 3;
+    renderVerdictHero(analysis, allFlipped, flippedCount);
 
     els.tabFocusSingle.classList.toggle('is-active', state.focusMode === 'single');
     els.tabFocusSingle.setAttribute('aria-selected', state.focusMode === 'single' ? 'true' : 'false');
     els.tabFocusAll.classList.toggle('is-active', state.focusMode === 'all');
     els.tabFocusAll.setAttribute('aria-selected', state.focusMode === 'all' ? 'true' : 'false');
-    els.interpHint.textContent = state.focusMode === 'single' ? '轻点上方牌面切换' : '已展开全部牌位';
+    els.interpHint.textContent = state.focusMode === 'single' ? '点上方牌面切换' : '已展开全部牌位';
 
     var indices = state.focusMode === 'all'
       ? [0, 1, 2].filter(function (i) { return state.flipped[i]; })
-      : [state.selectedCardIndex];
+      : [state.flipped[state.selectedCardIndex] ? state.selectedCardIndex : state.flipped.indexOf(true)];
 
-    els.cardDetailContainer.innerHTML = indices.map(function (idx) {
+    els.cardDetailContainer.innerHTML = indices.filter(function (i) { return i >= 0; }).map(function (idx) {
       var entry = r.cards[idx];
       var card = CARDS[entry.cardId];
       var pos = spread.positions[idx];
       var rev = entry.reversed;
       var kws = rev ? card.reversedKeywords : card.uprightKeywords;
+      var plain = (rev ? card.revPlain : card.upPlain) || (rev ? card.reversedMeaning : card.uprightMeaning);
+      var action = (rev ? card.revAction : card.upAction) || (rev ? card.reversedDecision : card.uprightDecision);
+      var yesNo = (rev ? card.revYesNo : card.upYesNo) || (rev ? '偏否' : '偏是');
       var meaning = rev ? card.reversedMeaning : card.uprightMeaning;
       var decision = rev ? card.reversedDecision : card.uprightDecision;
 
@@ -388,25 +505,39 @@
             '<div class="detail-en">' + escapeHtml(card.enName) + '</div>' +
           '</div>' +
           '<div class="detail-badges">' +
-            '<span class="chip ' + (rev ? 'chip-reversed' : 'chip-upright') + '">' + (rev ? '逆位' : '正位') + '</span>' +
+            '<span class="chip ' + (rev ? 'chip-reversed' : 'chip-upright') + '">' + (rev ? '逆位' : '正位') + ' · ' + escapeHtml(yesNo) + '</span>' +
             '<span class="chip chip-element">' + escapeHtml(card.element + (card.arcana === 'major' ? ' · 大牌' : ' · 小牌')) + '</span>' +
           '</div>' +
+        '</div>' +
+        '<div class="plain-callout">' +
+          '<div class="plain-callout-label">猫猫说人话</div>' +
+          '<p>' + escapeHtml(plain) + '</p>' +
+        '</div>' +
+        '<div class="decision-callout' + (rev ? ' is-reversed' : '') + '">' +
+          '<div class="decision-callout-label">明确行动指示</div>' +
+          '<p>' + escapeHtml(action) + '</p>' +
+        '</div>' +
+        '<div class="food-badge-line">' +
+          (card.foodPick ? '<span class="food-pill">🍜 对应美食：' + escapeHtml(card.foodPick) + '</span>' : '') +
         '</div>' +
         '<div class="keyword-line">' +
           kws.map(function (kw) {
             return '<span class="kw-item">' + escapeHtml(kw) + '</span>';
           }).join('') +
         '</div>' +
-        '<p class="detail-meaning">' + escapeHtml(meaning) + '</p>' +
-        '<div class="decision-callout' + (rev ? ' is-reversed' : '') + '">' +
-          '<div class="decision-callout-label">决策参考</div>' +
-          '<p>' + escapeHtml(decision) + '</p>' +
-        '</div>' +
-        '<p class="detail-imagery">牌面象征：' + escapeHtml(card.imagery) + '</p>' +
+        '<details class="lore-details">' +
+          '<summary>查看传统塔罗牌义与猫猫牌面小剧场</summary>' +
+          '<div class="lore-body">' +
+            (card.catScene ? '<p><strong>猫猫小剧场：</strong>' + escapeHtml(card.catScene) + '</p>' : '') +
+            '<p><strong>传统牌义：</strong>' + escapeHtml(meaning) + '</p>' +
+            '<p><strong>进阶决策：</strong>' + escapeHtml(decision) + '</p>' +
+            '<p><strong>经典画面：</strong>' + escapeHtml(card.imagery) + '</p>' +
+          '</div>' +
+        '</details>' +
       '</article>';
     }).join('');
 
-    // 格局与元素统计
+    // 格局与元素统计（位于折叠区）
     els.analysisStats.innerHTML =
       '<div class="stat-box"><div class="stat-key">大 / 小阿卡纳</div><div class="stat-val">' + analysis.majorCount + ' 大 · ' + analysis.minorCount + ' 小</div></div>' +
       '<div class="stat-box"><div class="stat-key">正 / 逆位分布</div><div class="stat-val">' + analysis.uprightCount + ' 正 · ' + analysis.reversedCount + ' 逆</div></div>';
@@ -446,6 +577,7 @@
 
   function handleRevealAll() {
     state.flipped = [true, true, true];
+    state.selectedCardIndex = 2;
     renderRevealView();
   }
 
@@ -456,7 +588,7 @@
     function markCopied() {
       els.copyBtnLabel.textContent = '已复制';
       setTimeout(function () {
-        els.copyBtnLabel.textContent = '复制解牌文本';
+        els.copyBtnLabel.textContent = '复制结论';
       }, 1800);
     }
 
@@ -529,21 +661,28 @@
         var info = CARDS[c.cardId];
         return info ? info.zhName + (c.reversed ? '(逆)' : '(正)') : '?';
       }).join(' · ');
-      var title = item.question && item.question.trim() ? item.question.trim() : spread.name + '决策';
+      var verdict = Spreads.buildDirectVerdict({
+        spreadId: item.spreadId,
+        drawnCards: item.cards,
+        allCards: CARDS,
+        question: item.question || '',
+        intentPreset: item.intentPreset || 'auto'
+      });
+      var title = item.question && item.question.trim() ? item.question.trim() : verdict.headline;
       var hasNote = Boolean(item.note && item.note.trim());
 
       return '<div class="history-item">' +
         '<button type="button" class="history-main" data-id="' + escapeHtml(item.id) + '">' +
           '<div class="history-top">' +
-            '<span class="history-spread">' + escapeHtml(spread.name) + '</span>' +
+            '<span class="history-spread">' + escapeHtml(verdict.badge) + '</span>' +
             '<span class="history-date">' + escapeHtml(formatDateTime(item.createdAt)) + '</span>' +
             (hasNote ? '<span class="history-note-flag">已记笔记</span>' : '') +
           '</div>' +
           '<div class="history-q">' + escapeHtml(title) + '</div>' +
-          '<div class="history-cards-line">' + escapeHtml(cardSummary) + '</div>' +
+          '<div class="history-cards-line">' + escapeHtml(spread.shortName + ' · ' + cardSummary) + '</div>' +
         '</button>' +
         '<button type="button" class="history-del" data-del="' + escapeHtml(item.id) + '" aria-label="删除此条记录">' +
-          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>' +
         '</button>' +
       '</div>';
     }).join('');
@@ -553,7 +692,7 @@
     if (state.history.length === 0) return;
     var payload = JSON.stringify({
       exportedAt: new Date().toISOString(),
-      app: 'TaroTaste (韦特三牌)',
+      app: 'TaroTaste (韦特三牌 · 猫猫直断)',
       count: state.history.length,
       records: state.history
     }, null, 2);
@@ -649,6 +788,12 @@
       els.inputQuestion.focus();
     });
 
+    els.intentChips.addEventListener('click', function (e) {
+      var chip = e.target.closest('.intent-chip');
+      if (!chip) return;
+      setIntentPreset(chip.getAttribute('data-intent'));
+    });
+
     els.spreadSelector.addEventListener('click', function (e) {
       var btn = e.target.closest('.seg-btn');
       if (!btn) return;
@@ -675,7 +820,7 @@
       handleCardClick(Number(btn.getAttribute('data-idx')));
     });
 
-    els.btnRevealAll.addEventListener('click', handleRevealAll);
+    els.btnFlipAll.addEventListener('click', handleRevealAll);
 
     els.tabFocusSingle.addEventListener('click', function () {
       state.focusMode = 'single';
@@ -741,11 +886,15 @@
     if (!demo) return;
     state.isDemo = true;
 
+    var customQ = params.get('q');
+    var customIntent = params.get('intent') || 'auto';
+
     var sampleReading = {
       id: 'demo_1',
-      createdAt: '2026-12-31T00:58:00.000Z',
-      question: '年底前要不要先发布副业项目？',
+      createdAt: '2026-12-31T01:40:00.000Z',
+      question: customQ || '这件粉色毛衣买还是不买？',
       spreadId: 'decision',
+      intentPreset: customIntent,
       allowReversed: true,
       cards: [
         { cardId: 1, reversed: false, slotIndex: 12 },   // 魔术师 正位
@@ -756,16 +905,16 @@
         engine: 'WebCrypto CSPRNG (crypto.getRandomValues)',
         algorithm: 'Rejection Sampling + Fisher-Yates (78)',
         method: 'blind-shuffle-draw',
-        timestamp: '2026-12-31T00:58:00.000Z',
+        timestamp: '2026-12-31T01:40:00.000Z',
         allowReversed: true,
         uniqueCheck: true,
         entropyBits: 21.8
       },
-      note: '先发最小可用版本验证真实反馈，不再反复焦虑完美度。'
+      note: ''
     };
 
     if (demo === 'setup') {
-      state.question = '这周要不要主动约对方深聊一次？';
+      state.question = customQ || '今天晚上吃什么好？';
       els.inputQuestion.value = state.question;
       els.btnClearQuestion.hidden = false;
       state.pickedSlots = [14];
@@ -778,6 +927,29 @@
       openReadingFromDraw(null, false, sampleReading);
       state.noteOpen = false;
       els.noteSection.hidden = true;
+      return;
+    }
+
+    if (demo === 'caution') {
+      sampleReading.question = customQ || '这支贵价口红买还是不买？';
+      sampleReading.cards = [
+        { cardId: 52, reversed: false, slotIndex: 6 },   // 宝剑三 正位
+        { cardId: 16, reversed: false, slotIndex: 28 },  // 高塔 正位
+        { cardId: 68, reversed: false, slotIndex: 51 }   // 星币五 正位
+      ];
+      openReadingFromDraw(null, false, sampleReading);
+      return;
+    }
+
+    if (demo === 'eat') {
+      sampleReading.question = customQ || '今天晚上吃什么？';
+      sampleReading.intentPreset = 'eat';
+      sampleReading.cards = [
+        { cardId: 37, reversed: false, slotIndex: 11 },
+        { cardId: 64, reversed: false, slotIndex: 22 },
+        { cardId: 36, reversed: false, slotIndex: 49 }
+      ];
+      openReadingFromDraw(null, false, sampleReading);
       return;
     }
 
@@ -794,8 +966,9 @@
         {
           id: 'demo_2',
           createdAt: '2026-12-28T21:14:00.000Z',
-          question: '两个合作报价之间该如何取舍？',
+          question: '吃火锅还是日料？',
           spreadId: 'choice',
+          intentPreset: 'either_or',
           allowReversed: true,
           cards: [
             { cardId: 11, reversed: false, slotIndex: 4 },
@@ -808,8 +981,9 @@
         {
           id: 'demo_3',
           createdAt: '2026-12-24T19:40:00.000Z',
-          question: '',
+          question: '今天晚上吃什么？',
           spreadId: 'timeline',
+          intentPreset: 'eat',
           allowReversed: true,
           cards: [
             { cardId: 12, reversed: false, slotIndex: 9 },
@@ -817,7 +991,7 @@
             { cardId: 22, reversed: false, slotIndex: 70 }
           ],
           audit: sampleReading.audit,
-          note: '先休息两天再动笔果然顺很多。'
+          note: '真的去吃了，超级好吃！'
         }
       ];
       openReadingFromDraw(null, false, sampleReading);
@@ -837,7 +1011,9 @@
   function init() {
     cacheElements();
     var savedTheme = safeStorageGet(STORAGE_KEY_THEME);
-    applyTheme(savedTheme || 'dark');
+    applyTheme(savedTheme || 'light');
+
+    initMascotImages();
 
     var savedRev = safeStorageGet(STORAGE_KEY_REVERSED);
     if (savedRev !== null) {
@@ -847,6 +1023,7 @@
     }
 
     state.history = loadHistory();
+    renderIntentChips();
     setSpread('decision');
     shuffleDeck(false);
     bindEvents();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""纯标准库生成 TaroTaste 深墨底 + 古铜金星芒塔罗牌框 PNG 图标。"""
+"""纯标准库生成 TaroTaste 樱花粉底 + 奶油白可爱圆脸小猫 PNG 图标。"""
 
 import math
 import os
@@ -21,7 +21,7 @@ def encode_png(width, height, rgba_bytes):
     raw = bytearray()
     stride = width * 4
     for y in range(height):
-        raw.append(0)  # filter type 0
+        raw.append(0)
         raw.extend(rgba_bytes[y * stride : (y + 1) * stride])
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
@@ -39,51 +39,51 @@ def blend(bg, fg, alpha):
     )
 
 
-def dist_to_segment(px, py, x1, y1, x2, y2):
-    dx = x2 - x1
-    dy = y2 - y1
-    length_sq = dx * dx + dy * dy
-    if length_sq == 0:
-        return math.hypot(px - x1, py - y1)
-    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
-    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+def sdf_ellipse(px, py, cx, cy, rx, ry):
+    # 近似椭圆有符号距离（按短轴缩放保证抗锯齿顺滑）
+    nx = (px - cx) / rx
+    ny = (py - cy) / ry
+    return (math.hypot(nx, ny) - 1.0) * min(rx, ry)
 
 
-def sdf_round_rect(px, py, cx, cy, half_w, half_h, radius):
-    qx = abs(px - cx) - half_w + radius
-    qy = abs(py - cy) - half_h + radius
-    return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - radius
+def sdf_triangle(px, py, ax, ay, bx, by, cx, cy):
+    def edge(x1, y1, x2, y2):
+        dx, dy = x2 - x1, y2 - y1
+        l2 = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / (l2 if l2 else 1.0)))
+        d = math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+        cross = dx * (py - y1) - dy * (px - x1)
+        return d, cross
+
+    d1, c1 = edge(ax, ay, bx, by)
+    d2, c2 = edge(bx, by, cx, cy)
+    d3, c3 = edge(cx, cy, ax, ay)
+    inside = (c1 >= 0 and c2 >= 0 and c3 >= 0) or (c1 <= 0 and c2 <= 0 and c3 <= 0)
+    return -min(d1, d2, d3) if inside else min(d1, d2, d3)
+
+
+def sdf_round_rect(px, py, cx, cy, hw, hh, r):
+    qx = abs(px - cx) - hw + r
+    qy = abs(py - cy) - hh + r
+    return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
 
 
 def render_icon(size):
-    bg = (20, 19, 17, 255)      # #141311 暖炭墨布
-    card_bg = (24, 37, 46, 255) # #18252E 深普鲁士墨蓝
-    gold = (199, 154, 91, 255)  # #C79A5B 古铜烫金
-    soft_gold = (199, 154, 91, 160)
+    bg = (255, 224, 235, 255)       # #FFE0EB 樱花粉奶底
+    frame = (255, 245, 247, 255)    # #FFF5F7 柔白内衬
+    rose_line = (216, 90, 138, 255) # #D85A8A 玫瑰描边
+    cream = (255, 253, 251, 255)    # #FFFDFB 奶油白猫脸
+    outline = (109, 65, 80, 255)    # #6D4150 可可玫棕描边
+    inner_ear = (248, 174, 198, 255)# #F8AEC6 樱花粉内耳
+    blush = (251, 168, 196, 255)    # #FBA8C4 腮红
+    eye = (67, 40, 48, 255)         # #432830 深莓亮眼
+    white = (255, 255, 255, 255)
+    gold = (242, 184, 96, 255)      # #F2B860 玫瑰金小星芒
+    nose = (235, 136, 168, 255)
 
     s = float(size)
-    cx = s * 0.5
-    cy = s * 0.5
-    card_hw = s * 0.275
-    card_hh = s * 0.385
-    card_r = s * 0.042
-    stroke_outer = max(1.5, s * 0.015)
-    stroke_inner = max(1.0, s * 0.007)
-
-    # 中心八芒星顶点（交替长短半径）
-    star_outer = s * 0.145
-    star_inner = s * 0.045
-    star_diag = s * 0.095
-    star_rays = [
-        (0, star_outer),
-        (45, star_diag),
-        (90, star_outer),
-        (135, star_diag),
-        (180, star_outer),
-        (225, star_diag),
-        (270, star_outer),
-        (315, star_diag),
-    ]
+    cx, cy = s * 0.5, s * 0.55
+    stroke = max(1.6, s * 0.018)
 
     buf = bytearray(size * size * 4)
     idx = 0
@@ -94,59 +94,77 @@ def render_icon(size):
             px = x + 0.5
             col = bg
 
-            # 牌面底矩形
-            d_card = sdf_round_rect(px, py, cx, cy, card_hw, card_hh, card_r)
-            if d_card < 1.0:
-                col = blend(col, card_bg, 0.5 - d_card)
+            # 内圈柔白圆角底
+            d_pad = sdf_round_rect(px, py, s * 0.5, s * 0.5, s * 0.42, s * 0.42, s * 0.14)
+            if d_pad < 1.0:
+                col = blend(col, frame, (0.5 - d_pad) * 0.85)
+            d_border = abs(d_pad + s * 0.025) - max(1.0, s * 0.008)
+            if d_border < 1.0:
+                col = blend(col, rose_line, (0.5 - d_border) * 0.42)
 
-            # 外金框
-            d_outer = abs(d_card + s * 0.024) - stroke_outer * 0.5
-            if d_outer < 1.0:
-                col = blend(col, gold, 0.5 - d_outer)
+            # 左右猫耳（圆角三角形）
+            er = s * 0.022
+            d_ear_l = sdf_triangle(px, py, cx - s * 0.28, cy - s * 0.02, cx - s * 0.26, cy - s * 0.34, cx - s * 0.05, cy - s * 0.18) - er
+            d_ear_r = sdf_triangle(px, py, cx + s * 0.28, cy - s * 0.02, cx + s * 0.26, cy - s * 0.34, cx + s * 0.05, cy - s * 0.18) - er
+            d_ears = min(d_ear_l, d_ear_r)
+            if d_ears < stroke + 1.0:
+                col = blend(col, outline, 0.5 - (d_ears - stroke))
+            if d_ears < 1.0:
+                col = blend(col, cream, 0.5 - d_ears)
 
-            # 内细框
-            d_inner_rect = sdf_round_rect(px, py, cx, cy, card_hw - s * 0.052, card_hh - s * 0.052, card_r * 0.5)
-            d_inner = abs(d_inner_rect) - stroke_inner * 0.5
-            if d_inner < 1.0:
-                col = blend(col, soft_gold, (0.5 - d_inner) * 0.65)
+            # 粉色内耳
+            d_ie_l = sdf_triangle(px, py, cx - s * 0.23, cy - s * 0.07, cx - s * 0.225, cy - s * 0.28, cx - s * 0.10, cy - s * 0.17) - er * 0.55
+            d_ie_r = sdf_triangle(px, py, cx + s * 0.23, cy - s * 0.07, cx + s * 0.225, cy - s * 0.28, cx + s * 0.10, cy - s * 0.17) - er * 0.55
+            d_ie = min(d_ie_l, d_ie_r)
+            if d_ie < 1.0:
+                col = blend(col, inner_ear, (0.5 - d_ie) * 0.92)
 
-            # 菱形星轨
-            dx = abs(px - cx)
-            dy = abs(py - cy)
-            d_diamond = abs((dx / (card_hw * 0.72) + dy / (card_hh * 0.72)) - 1.0) * (card_hw * 0.55)
-            if d_diamond < stroke_inner * 0.9:
-                col = blend(col, gold, (1.0 - d_diamond / (stroke_inner * 0.9)) * 0.48)
+            # 奶油白圆脸
+            d_face = sdf_ellipse(px, py, cx, cy, s * 0.30, s * 0.245)
+            if d_face < stroke + 1.0:
+                col = blend(col, outline, 0.5 - (d_face - stroke))
+            if d_face < 1.0:
+                col = blend(col, cream, 0.5 - d_face)
 
-            # 中心星环
-            r = math.hypot(px - cx, py - cy)
-            d_ring = abs(r - s * 0.165) - stroke_inner * 0.55
-            if d_ring < 1.0:
-                col = blend(col, gold, (0.5 - d_ring) * 0.78)
+            # 腮红
+            d_bl_l = sdf_ellipse(px, py, cx - s * 0.175, cy + s * 0.055, s * 0.068, s * 0.038)
+            d_bl_r = sdf_ellipse(px, py, cx + s * 0.175, cy + s * 0.055, s * 0.068, s * 0.038)
+            d_bl = min(d_bl_l, d_bl_r)
+            if d_bl < 1.0:
+                col = blend(col, blush, (0.5 - d_bl) * 0.65)
 
-            # 中心八芒射线
-            if r < star_outer + stroke_outer * 2:
-                for deg, r_len in star_rays:
-                    rad = math.radians(deg)
-                    ex = cx + math.cos(rad) * r_len
-                    ey = cy + math.sin(rad) * r_len
-                    d_seg = dist_to_segment(px, py, cx, cy, ex, ey)
-                    w = stroke_outer * (0.62 if deg % 90 == 0 else 0.42)
-                    if d_seg < w + 0.8:
-                        col = blend(col, gold, (w + 0.4 - d_seg) * 0.95)
+            # 亮眼 + 高光
+            d_eye_l = math.hypot(px - (cx - s * 0.11), py - (cy - s * 0.015)) - s * 0.044
+            d_eye_r = math.hypot(px - (cx + s * 0.11), py - (cy - s * 0.015)) - s * 0.044
+            d_eye = min(d_eye_l, d_eye_r)
+            if d_eye < 1.0:
+                col = blend(col, eye, 0.5 - d_eye)
 
-                # 中心实心菱核
-                d_core = r - star_inner * 0.65
-                if d_core < 1.0:
-                    col = blend(col, gold, 0.5 - d_core)
-                d_hole = r - star_inner * 0.24
-                if d_hole < 1.0:
-                    col = blend(col, card_bg, 0.5 - d_hole)
+            d_gl_l = math.hypot(px - (cx - s * 0.095), py - (cy - s * 0.03)) - s * 0.017
+            d_gl_r = math.hypot(px - (cx + s * 0.125), py - (cy - s * 0.03)) - s * 0.017
+            if min(d_gl_l, d_gl_r) < 1.0:
+                col = blend(col, white, 0.5 - min(d_gl_l, d_gl_r))
 
-            # 上下小圆点
-            for dy_dot in (-card_hh * 0.66, card_hh * 0.66):
-                d_dot = math.hypot(px - cx, py - (cy + dy_dot)) - max(1.6, s * 0.015)
-                if d_dot < 1.0:
-                    col = blend(col, gold, (0.5 - d_dot) * 0.9)
+            # 小粉鼻
+            d_nose = sdf_ellipse(px, py, cx, cy + s * 0.035, s * 0.028, s * 0.02)
+            if d_nose < 1.0:
+                col = blend(col, nose, 0.5 - d_nose)
+
+            # ω 小嘴（两段圆弧）
+            for sx in (-1.0, 1.0):
+                mx = cx + sx * s * 0.036
+                my = cy + s * 0.068
+                dm = abs(math.hypot(px - mx, py - my) - s * 0.035) - stroke * 0.36
+                if py > my - s * 0.004 and dm < 1.0:
+                    col = blend(col, outline, (0.5 - dm) * 0.92)
+
+            # 额头玫瑰金四芒星芒
+            sx_st, sy_st = cx, cy - s * 0.145
+            adx, ady = abs(px - sx_st), abs(py - sy_st)
+            star_r = s * 0.065
+            d_star = (adx ** 0.55 + ady ** 0.55) - (star_r ** 0.55)
+            if d_star < 0.35:
+                col = blend(col, gold, (0.35 - d_star) * 3.0)
 
             buf[idx] = col[0]
             buf[idx + 1] = col[1]

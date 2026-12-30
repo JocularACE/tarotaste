@@ -23,6 +23,7 @@ function buildStandalone() {
   const jsFiles = [
     'src/rng.js',
     'src/cards-data.js',
+    'src/cat-assets.js',
     'src/card-art.js',
     'src/spreads.js',
     'src/app.js'

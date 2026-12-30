@@ -11,13 +11,13 @@ if ! command -v gh >/dev/null 2>&1; then
 fi
 
 if ! gh auth status >/dev/null 2>&1; then
-  echo "当前尚未登录 GitHub CLI。"
-  echo "请先在终端运行："
-  echo "  gh auth login"
-  echo "依次选择：GitHub.com -> HTTPS -> Login with a web browser"
-  echo "授权完成后，再重新运行：./scripts/deploy-gh-pages.sh"
+  echo "当前尚未登录 GitHub CLI，请先运行：gh auth login"
   exit 1
 fi
+
+echo "正在打包离线单文件并执行全部校验..."
+node scripts/build-standalone.mjs
+node tests/test_rng.mjs
 
 OWNER="$(gh api user --jq .login)"
 if [[ -z "$OWNER" ]]; then
@@ -33,16 +33,15 @@ else
   gh repo create "$REPO_NAME" --public --source=. --remote=origin --push
 fi
 
-echo "正在开启 GitHub Pages（main 分支根目录）..."
-if gh api -X POST "repos/${OWNER}/${REPO_NAME}/pages" \
-  -f "source[branch]=main" \
-  -f "source[path]=/" >/dev/null 2>&1; then
-  echo "GitHub Pages 已开启。"
+echo "正在将 GitHub Pages 切换为 GitHub Actions workflow 模式..."
+if gh api -X PUT "repos/${OWNER}/${REPO_NAME}/pages" -f "build_type=workflow" >/dev/null 2>&1; then
+  echo "GitHub Pages 已切换为 workflow 模式。"
+elif gh api -X POST "repos/${OWNER}/${REPO_NAME}/pages" -f "build_type=workflow" >/dev/null 2>&1; then
+  echo "GitHub Pages 已创建并启用 workflow 模式。"
 else
-  echo "GitHub Pages 可能已开启，或需等待仓库同步完成；如未自动生效，可在仓库 Settings -> Pages 中选择 main / (root)。"
+  echo "提示：未能通过 API 自动切换 Pages 模式，请在仓库 Settings -> Pages 中把 Source 设为 GitHub Actions。"
 fi
 
 echo ""
-echo "部署完成，稍等约 30–60 秒后用 iPhone Safari 打开："
-echo "  https://${OWNER}.github.io/${REPO_NAME}/"
-echo "加载完成后点底部「分享 -> 添加到主屏幕」，即可离线永久使用。"
+echo "推送完成！可查看构建进度：https://github.com/${OWNER}/${REPO_NAME}/actions"
+echo "部署成功后打开：https://${OWNER}.github.io/${REPO_NAME}/"

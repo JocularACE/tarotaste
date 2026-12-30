@@ -22,6 +22,7 @@ function checkStaticSafety() {
     'manifest.webmanifest',
     'src/rng.js',
     'src/cards-data.js',
+    'src/cat-assets.js',
     'src/card-art.js',
     'src/spreads.js',
     'src/app.js',
@@ -70,10 +71,13 @@ function checkCardsIntegrity() {
   const zhNames = new Set();
   const enNames = new Set();
   const majorSvgs = new Set();
+  const foodPicks = new Set();
   const requiredFields = [
     'num', 'zhName', 'enName', 'arcana', 'element',
-    'uprightMeaning', 'reversedMeaning', 'uprightDecision', 'reversedDecision', 'imagery'
+    'uprightMeaning', 'reversedMeaning', 'uprightDecision', 'reversedDecision', 'imagery',
+    'upYesNo', 'revYesNo', 'upPlain', 'revPlain', 'upAction', 'revAction', 'foodPick', 'catScene'
   ];
+  const scoreMap = { 2: '是', 1: '偏是', 0: '待定', '-1': '偏否', '-2': '否' };
 
   CARDS.forEach((card, idx) => {
     assert.strictEqual(card.id, idx, '卡牌 ID 必须连续匹配索引：' + idx);
@@ -85,6 +89,11 @@ function checkCardsIntegrity() {
     for (const f of requiredFields) {
       assert.strictEqual(typeof card[f] === 'string' && card[f].trim().length > 0, true, card.zhName + ' 缺少字段：' + f);
     }
+    assert.strictEqual(Number.isInteger(card.upScore) && card.upScore >= -2 && card.upScore <= 2, true, card.zhName + ' upScore 非法');
+    assert.strictEqual(Number.isInteger(card.revScore) && card.revScore >= -2 && card.revScore <= 2, true, card.zhName + ' revScore 非法');
+    assert.strictEqual(card.upYesNo, scoreMap[String(card.upScore)], card.zhName + ' upYesNo 与 upScore 不匹配');
+    assert.strictEqual(card.revYesNo, scoreMap[String(card.revScore)], card.zhName + ' revYesNo 与 revScore 不匹配');
+    foodPicks.add(card.foodPick);
     assert.strictEqual(['火', '水', '风', '土'].includes(card.element), true, card.zhName + ' 元素非法：' + card.element);
     assert.strictEqual(Array.isArray(card.uprightKeywords) && card.uprightKeywords.length >= 3, true, card.zhName + ' 正位关键词不足');
     assert.strictEqual(Array.isArray(card.reversedKeywords) && card.reversedKeywords.length >= 3, true, card.zhName + ' 逆位关键词不足');
@@ -99,14 +108,48 @@ function checkCardsIntegrity() {
     }
   });
 
+  assert.strictEqual(foodPicks.size, 78, '78 张牌的 foodPick 必须互不重复，当前：' + foodPicks.size);
   assert.strictEqual(majorSvgs.size, 22, '22 张大阿卡纳 SVG 构图必须互不相同');
   const backSvg = CardArt.renderCardBackSVG();
   assert.strictEqual(backSvg.startsWith('<svg') && backSvg.endsWith('</svg>'), true, '牌背 SVG 非法');
 
+  // 验证 6 类问题意图识别与直断引擎（特别确认正反问不会被误判成二选一）
+  assert.strictEqual(Spreads.detectQuestionIntent('这件外套买还是不买？', 'decision', 'auto').intent, 'buy');
+  assert.strictEqual(Spreads.detectQuestionIntent('他是不是喜欢我？', 'decision', 'auto').intent, 'yes_no');
+  assert.strictEqual(Spreads.detectQuestionIntent('是还是不是？', 'decision', 'auto').intent, 'yes_no');
+  assert.strictEqual(Spreads.detectQuestionIntent('今天晚上吃什么？', 'decision', 'auto').intent, 'eat');
+  assert.strictEqual(Spreads.detectQuestionIntent('这周末去还是不去？', 'decision', 'auto').intent, 'go_stay');
+  const either = Spreads.detectQuestionIntent('吃火锅还是日料？', 'decision', 'auto');
+  assert.strictEqual(either.intent, 'either_or');
+  assert.strictEqual(either.optionA, '火锅');
+  assert.strictEqual(either.optionB, '日料');
+  assert.strictEqual(Spreads.detectQuestionIntent('', 'decision', 'auto').intent, 'general');
+
+  const posDraw = [
+    { cardId: 1, reversed: false, slotIndex: 0 },
+    { cardId: 37, reversed: false, slotIndex: 1 },
+    { cardId: 19, reversed: false, slotIndex: 2 }
+  ];
+  const negDraw = [
+    { cardId: 52, reversed: false, slotIndex: 0 },
+    { cardId: 16, reversed: false, slotIndex: 1 },
+    { cardId: 68, reversed: false, slotIndex: 2 }
+  ];
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: posDraw, allCards: CARDS, question: '这个包包买还是不买' }).headline.includes('买！'), true);
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: negDraw, allCards: CARDS, question: '这支口红买不买' }).headline.includes('别买'), true);
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: posDraw, allCards: CARDS, question: '今天是不是好日子' }).headline.includes('是的'), true);
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: negDraw, allCards: CARDS, question: '他是不是在敷衍我' }).headline.includes('不是'), true);
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: posDraw, allCards: CARDS, question: '今晚吃什么' }).headline.includes(CARDS[19].foodPick), true);
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: posDraw, allCards: CARDS, question: '要不要表白' }).headline.includes('去做'), true);
+  const eoVerdict = Spreads.buildDirectVerdict({ spreadId: 'choice', drawnCards: [{ cardId: 0, reversed: false, slotIndex: 0 }, { cardId: 19, reversed: false, slotIndex: 1 }, { cardId: 52, reversed: false, slotIndex: 2 }], allCards: CARDS, question: '吃火锅还是日料' });
+  assert.strictEqual(eoVerdict.headline.includes('火锅'), true);
+  assert.strictEqual(Spreads.buildDirectVerdict({ spreadId: 'decision', drawnCards: posDraw, allCards: CARDS, question: '' }).quickMatrix.length, 4);
+
   // 验证牌阵分析与导出文本
   const sampleDraw = RNG.drawThreeCards({ allowReversed: true });
-  const analysis = Spreads.analyzeReading('decision', sampleDraw.cards, CARDS);
+  const analysis = Spreads.analyzeReading('decision', sampleDraw.cards, CARDS, '测试问题买不买');
   assert.strictEqual(analysis.steps.length, 3, '牌阵分析必须返回 3 步');
+  assert.strictEqual(analysis.verdict.intent, 'buy', 'analyzeReading 必须透传问题并产出直断结论');
   const exported = Spreads.formatReadingText({
     spreadId: 'decision',
     question: '测试问题',
@@ -114,9 +157,9 @@ function checkCardsIntegrity() {
     cards: sampleDraw.cards,
     audit: sampleDraw.audit
   }, CARDS);
-  assert.strictEqual(exported.includes('测试问题') && exported.includes('WebCrypto CSPRNG'), true, '导出摘要内容不完整');
+  assert.strictEqual(exported.includes('测试问题') && exported.includes('WebCrypto CSPRNG') && exported.includes('【喵喵直断】'), true, '导出摘要内容不完整');
 
-  console.log('[PASS] 78 cards integrity, unique 22 major SVGs, card back SVG, and spread analysis');
+  console.log('[PASS] 78 cards integrity, 78 unique foodPicks, unique 22 major SVGs, card back SVG, and 6-intent direct verdict');
 }
 
 function checkStatisticalUniformity() {

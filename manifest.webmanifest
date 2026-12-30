@@ -1,13 +1,13 @@
 {
   "name": "韦特三牌 · TaroTaste",
   "short_name": "韦特三牌",
-  "description": "离线本地运行、密码学安全随机的韦特塔罗三张决策抽卡工具",
+  "description": "粉色猫猫绘本风离线塔罗三张直断工具，买不买、是或不是、吃什么一眼看明白",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#141311",
-  "theme_color": "#141311",
+  "background_color": "#FFF5F7",
+  "theme_color": "#FFF5F7",
   "lang": "zh-CN",
   "icons": [
     {

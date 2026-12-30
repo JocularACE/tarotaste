@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'tarotaste-v1.0.0';
+var CACHE_NAME = 'tarotaste-v2.0.0';
 var PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ var PRECACHE_ASSETS = [
   './src/styles.css',
   './src/rng.js',
   './src/cards-data.js',
+  './src/cat-assets.js',
   './src/card-art.js',
   './src/spreads.js',
   './src/app.js',
