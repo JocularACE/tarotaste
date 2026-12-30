@@ -25,6 +25,19 @@ if [[ -z "$OWNER" ]]; then
   exit 1
 fi
 
+if [[ -z "${HTTPS_PROXY:-}" && -z "${https_proxy:-}" ]] && command -v scutil >/dev/null 2>&1; then
+  PROXY_INFO="$(scutil --proxy 2>/dev/null || true)"
+  if echo "$PROXY_INFO" | grep -q "HTTPSEnable : 1"; then
+    PROXY_HOST="$(echo "$PROXY_INFO" | awk '/HTTPSProxy :/ {print $3; exit}')"
+    PROXY_PORT="$(echo "$PROXY_INFO" | awk '/HTTPSPort :/ {print $3; exit}')"
+    if [[ -n "$PROXY_HOST" && -n "$PROXY_PORT" ]]; then
+      export HTTPS_PROXY="http://${PROXY_HOST}:${PROXY_PORT}"
+      export HTTP_PROXY="http://${PROXY_HOST}:${PROXY_PORT}"
+      echo "检测到 macOS 系统代理，已自动应用：${HTTPS_PROXY}"
+    fi
+  fi
+fi
+
 if git remote get-url origin >/dev/null 2>&1; then
   echo "检测到已有 origin，正在推送 main 分支..."
   git push -u origin main
