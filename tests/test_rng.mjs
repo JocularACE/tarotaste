@@ -19,7 +19,7 @@ function checkStaticSafety() {
   const srcFiles = [
     'index.html',
     'sw.js',
-    'manifest.webmanifest',
+    'manifest.json',
     'src/rng.js',
     'src/cards-data.js',
     'src/cat-assets.js',
@@ -62,6 +62,40 @@ function checkStaticSafety() {
   }
 
   console.log('[PASS] Static safety scan (0 Math.random, 0 external URLs, 0 ES modules)');
+}
+
+function checkPwaBundle() {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const cacheMatch = sw.match(/var CACHE_NAME = '([^']+)'/);
+  assert.ok(cacheMatch, 'sw.js 缺少 CACHE_NAME');
+  const precacheMatch = sw.match(/var PRECACHE_ASSETS = \[([\s\S]*?)\];/);
+  assert.ok(precacheMatch, 'sw.js 缺少 PRECACHE_ASSETS');
+  assert.strictEqual(precacheMatch[1].includes('./index.html'), false, 'PRECACHE_ASSETS 不得包含 ./index.html（服务器会 301）');
+  assert.strictEqual(precacheMatch[1].includes("'./'"), true, 'PRECACHE_ASSETS 必须包含 ./');
+  assert.ok(/function cleanResponse\(/.test(sw), 'sw.js 必须剥离 redirected 响应');
+  assert.ok(sw.includes('manifest.json'), 'sw.js 需要预缓存 manifest.json');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.strictEqual(manifest.start_url, './', 'manifest start_url 必须是 [./]');
+  assert.strictEqual(manifest.scope, './', 'manifest scope 必须是 [./]');
+  assert.strictEqual(manifest.display, 'standalone', 'manifest display 必须是 standalone');
+
+  const pwaDir = path.join(ROOT, 'dist/pwa');
+  const pwaIndex = path.join(pwaDir, 'index.html');
+  assert.ok(fs.existsSync(pwaIndex), '缺少 dist/pwa/index.html，先运行 node scripts/build-pwa.mjs');
+  const html = fs.readFileSync(pwaIndex, 'utf8');
+  assert.ok(html.includes('<link rel="manifest" href="./manifest.json">'), 'dist/pwa/index.html 必须引用 manifest.json');
+  assert.strictEqual(/<link rel="stylesheet"/.test(html), false, 'dist/pwa/index.html 必须内联 CSS');
+  assert.strictEqual(/<script src=/.test(html), false, 'dist/pwa/index.html 必须内联全部 JS');
+  assert.strictEqual(/https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(html), false, 'dist/pwa/index.html 包含外部 URL');
+  assert.strictEqual(/Math\.random\s*\(/.test(html), false, 'dist/pwa/index.html 包含 Math.random()');
+  const pwaSw = fs.readFileSync(path.join(pwaDir, 'sw.js'), 'utf8');
+  assert.strictEqual(pwaSw, sw, 'dist/pwa/sw.js 必须与源 sw.js 同步（先运行 node scripts/build-pwa.mjs）');
+  assert.ok(fs.existsSync(path.join(pwaDir, 'manifest.json')), 'dist/pwa 缺少 manifest.json');
+  for (const icon of ['icon-180.png', 'icon-192.png', 'icon-512.png']) {
+    assert.ok(fs.existsSync(path.join(pwaDir, 'icons', icon)), 'dist/pwa 缺少图标 ' + icon);
+  }
+  console.log('[PASS] PWA bundle: single-file index, manifest.json, SW ' + cacheMatch[1] + ' (no ./index.html precache)');
 }
 
 function checkCardsIntegrity() {
@@ -231,5 +265,6 @@ function checkStatisticalUniformity() {
 }
 
 checkStaticSafety();
+checkPwaBundle();
 checkCardsIntegrity();
 checkStatisticalUniformity();

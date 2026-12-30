@@ -1283,10 +1283,17 @@
     if (!('serviceWorker' in navigator)) return;
     var proto = root.location && root.location.protocol;
     if (proto !== 'https:' && proto !== 'http:') return;
-    if (navigator.serviceWorker.controller) {
+    var hadController = !!navigator.serviceWorker.controller;
+    if (hadController) {
       state.swReady = true;
       updateOfflineStatusUI();
     }
+    // 旧版本缓存升级后，新 SW 接管时自动刷新一次拿到新首页
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) return;
+      hadController = false;
+      root.location.reload();
+    });
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {
       // 离线打开或本地文件环境静默跳过
     });

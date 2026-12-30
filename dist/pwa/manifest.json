@@ -1,0 +1,31 @@
+{
+  "name": "韦特三牌 · TaroTaste",
+  "short_name": "韦特三牌",
+  "description": "粉色猫猫绘本风离线塔罗三张直断工具，买不买、是或不是、吃什么一眼看明白",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF5F7",
+  "theme_color": "#FFF5F7",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

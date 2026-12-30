@@ -15,7 +15,7 @@
 
 类原生全屏体验、无浏览器地址栏、`localStorage` 永久保存历史记录。
 
-1. 将本项目根目录（含 `index.html`、`manifest.webmanifest`、`sw.js`、`src/`、`icons/`）托管到任意 HTTPS 静态页面（如 GitHub Pages）。
+1. 运行 `node scripts/build-pwa.mjs` 生成 `dist/pwa/`（单文件 `index.html` + `sw.js` + `manifest.json` + `icons/`），把整个目录托管到任意 HTTPS 静态页面；仓库里的 `scripts/deploy-funnel.sh` 会把它同步到 Windows 主机的 Tailscale Funnel，主入口是 `https://klocwrk.tail2b09ff.ts.net/tarotaste/`（备用 `:10000`）。
 2. 用 iPhone **Safari** 打开一次该网址，等待页面完全加载（`sw.js` 会自动把全部资源缓存在本地）。
 3. 点击底部 **分享 → 添加到主屏幕**。
 4. 此后**开飞行模式 / 彻底断网**也能秒开使用、永久本地保存记录。
@@ -64,6 +64,9 @@ python3 scripts/generate-icons.py
 # 重新打包单文件离线版 dist/tarotaste-offline.html
 node scripts/build-standalone.mjs
 
+# 打包线上 PWA 产物 dist/pwa/（首页内联成单文件，冷启动只请求 1 个 HTML）
+node scripts/build-pwa.mjs
+
 # 运行静态安全扫描 + 78 张牌完整性 + 100,000 次 CSPRNG 卡方检验
 node tests/test_rng.mjs
 ```
@@ -72,8 +75,8 @@ node tests/test_rng.mjs
 
 ```
 index.html                  # PWA 主入口
-manifest.webmanifest        # iOS/PWA 清单
-sw.js                       # Cache-First 离线 Service Worker
+manifest.json               # iOS/PWA 清单
+sw.js                       # Cache-First 离线 Service Worker（只预缓存单文件首页 ./，不缓存会 301 的 ./index.html）
 src/
   rng.js                    # WebCrypto CSPRNG + 拒绝采样 + Fisher-Yates + 卡方自检
   cards-data.js             # 完整 78 张韦特塔罗词库与决策建议
@@ -85,8 +88,11 @@ icons/                      # 180 / 192 / 512 PNG 应用图标
 scripts/
   generate-icons.py         # 纯标准库图标生成脚本
   build-standalone.mjs      # 单文件 HTML 打包与零外链校验
+  build-pwa.mjs             # 线上 PWA 产物 dist/pwa/（单文件首页 + SW + manifest.json + 图标）
+  deploy-funnel.sh          # 同步 dist/pwa/ 到 Windows KLOCWRK 的 Funnel（443 /tarotaste/ + :10000，并检查根路径 SNAP Bot 未受损）
 dist/
   tarotaste-offline.html    # 可直接 AirDrop 的单文件离线版
+  pwa/                      # 线上部署产物（由 build-pwa.mjs 生成）
 tests/
   test_rng.mjs              # 自动化安全与 100,000 次随机均匀性测试
 ```
