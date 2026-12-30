@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+'use strict';
+
+import assert from 'assert';
+import fs from 'fs';
+import path from 'path';
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
+
+const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const RNG = require(path.join(ROOT, 'src/rng.js'));
+const CARDS = require(path.join(ROOT, 'src/cards-data.js'));
+const CardArt = require(path.join(ROOT, 'src/card-art.js'));
+const Spreads = require(path.join(ROOT, 'src/spreads.js'));
+
+function checkStaticSafety() {
+  const srcFiles = [
+    'index.html',
+    'sw.js',
+    'manifest.webmanifest',
+    'src/rng.js',
+    'src/cards-data.js',
+    'src/card-art.js',
+    'src/spreads.js',
+    'src/app.js',
+    'src/styles.css'
+  ];
+
+  for (const rel of srcFiles) {
+    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    // 1. 严禁 Math.random()
+    assert.strictEqual(
+      /Math\.random\s*\(/.test(content),
+      false,
+      rel + ' 中检测到禁用函数 Math.random()'
+    );
+    // 2. 严禁外部网络依赖（排除合法 SVG xmlns）
+    const cleaned = content.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
+    const urls = cleaned.match(/https?:\/\/[^\s"'<>)]+/gi);
+    assert.strictEqual(
+      urls,
+      null,
+      rel + ' 中检测到外部链接：' + (urls || []).join(', ')
+    );
+    // 3. 严禁 <script type="module">
+    assert.strictEqual(
+      /<script[^>]+type=["']module["']/i.test(content),
+      false,
+      rel + ' 中检测到禁止的 ES module script'
+    );
+  }
+
+  const standalonePath = path.join(ROOT, 'dist/tarotaste-offline.html');
+  if (fs.existsSync(standalonePath)) {
+    const html = fs.readFileSync(standalonePath, 'utf8');
+    const cleaned = html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
+    assert.strictEqual(/https?:\/\/[^\s"'<>)]+/gi.test(cleaned), false, '单文件产物包含外部 URL');
+    assert.strictEqual(/Math\.random\s*\(/.test(html), false, '单文件产物包含 Math.random()');
+  }
+
+  console.log('[PASS] Static safety scan (0 Math.random, 0 external URLs, 0 ES modules)');
+}
+
+function checkCardsIntegrity() {
+  assert.strictEqual(Array.isArray(CARDS), true, 'CARDS 必须是数组');
+  assert.strictEqual(CARDS.length, 78, '必须完整包含 78 张韦特塔罗牌');
+
+  const zhNames = new Set();
+  const enNames = new Set();
+  const majorSvgs = new Set();
+  const requiredFields = [
+    'num', 'zhName', 'enName', 'arcana', 'element',
+    'uprightMeaning', 'reversedMeaning', 'uprightDecision', 'reversedDecision', 'imagery'
+  ];
+
+  CARDS.forEach((card, idx) => {
+    assert.strictEqual(card.id, idx, '卡牌 ID 必须连续匹配索引：' + idx);
+    assert.strictEqual(zhNames.has(card.zhName), false, '重复中文牌名：' + card.zhName);
+    assert.strictEqual(enNames.has(card.enName), false, '重复英文牌名：' + card.enName);
+    zhNames.add(card.zhName);
+    enNames.add(card.enName);
+
+    for (const f of requiredFields) {
+      assert.strictEqual(typeof card[f] === 'string' && card[f].trim().length > 0, true, card.zhName + ' 缺少字段：' + f);
+    }
+    assert.strictEqual(['火', '水', '风', '土'].includes(card.element), true, card.zhName + ' 元素非法：' + card.element);
+    assert.strictEqual(Array.isArray(card.uprightKeywords) && card.uprightKeywords.length >= 3, true, card.zhName + ' 正位关键词不足');
+    assert.strictEqual(Array.isArray(card.reversedKeywords) && card.reversedKeywords.length >= 3, true, card.zhName + ' 逆位关键词不足');
+
+    const upSvg = CardArt.renderCardFaceSVG(card, { reversed: false });
+    const revSvg = CardArt.renderCardFaceSVG(card, { reversed: true });
+    assert.strictEqual(upSvg.startsWith('<svg') && upSvg.endsWith('</svg>'), true, card.zhName + ' 正位 SVG 非法');
+    assert.strictEqual(revSvg.includes('rotate(180 100 170)'), true, card.zhName + ' 逆位未正确 180° 旋转');
+
+    if (card.arcana === 'major') {
+      majorSvgs.add(upSvg);
+    }
+  });
+
+  assert.strictEqual(majorSvgs.size, 22, '22 张大阿卡纳 SVG 构图必须互不相同');
+  const backSvg = CardArt.renderCardBackSVG();
+  assert.strictEqual(backSvg.startsWith('<svg') && backSvg.endsWith('</svg>'), true, '牌背 SVG 非法');
+
+  // 验证牌阵分析与导出文本
+  const sampleDraw = RNG.drawThreeCards({ allowReversed: true });
+  const analysis = Spreads.analyzeReading('decision', sampleDraw.cards, CARDS);
+  assert.strictEqual(analysis.steps.length, 3, '牌阵分析必须返回 3 步');
+  const exported = Spreads.formatReadingText({
+    spreadId: 'decision',
+    question: '测试问题',
+    createdAt: new Date().toISOString(),
+    cards: sampleDraw.cards,
+    audit: sampleDraw.audit
+  }, CARDS);
+  assert.strictEqual(exported.includes('测试问题') && exported.includes('WebCrypto CSPRNG'), true, '导出摘要内容不完整');
+
+  console.log('[PASS] 78 cards integrity, unique 22 major SVGs, card back SVG, and spread analysis');
+}
+
+function checkStatisticalUniformity() {
+  // 1. 跑 100,000 次真实抽牌
+  const trials = 100000;
+  const counts = new Array(78).fill(0);
+  let reversedCount = 0;
+  let duplicates = 0;
+
+  const t0 = Date.now();
+  const deck = RNG.createOrderedDeck(78);
+  for (let t = 0; t < trials; t++) {
+    const picked = new Array(3);
+    for (let i = 0; i < 3; i++) {
+      const j = i + RNG.secureRandInt(78 - i);
+      const tmp = deck[i];
+      deck[i] = deck[j];
+      deck[j] = tmp;
+      picked[i] = deck[i];
+    }
+    if (picked[0] === picked[1] || picked[0] === picked[2] || picked[1] === picked[2]) {
+      duplicates++;
+    }
+    for (let k = 0; k < 3; k++) {
+      counts[picked[k]]++;
+      if (RNG.secureRandInt(2) === 1) reversedCount++;
+    }
+  }
+  const ms = Date.now() - t0;
+
+  const totalDrawn = trials * 3;
+  const expected = totalDrawn / 78;
+  let chi2 = 0;
+  let minC = Infinity;
+  let maxC = -Infinity;
+  for (let i = 0; i < 78; i++) {
+    if (counts[i] < minC) minC = counts[i];
+    if (counts[i] > maxC) maxC = counts[i];
+    const d = counts[i] - expected;
+    chi2 += (d * d) / expected;
+  }
+  const pValue = RNG.chiSquareRightTailPValue(chi2, 77);
+  const revRate = (reversedCount / totalDrawn) * 100;
+
+  assert.strictEqual(duplicates, 0, '单次抽牌不得出现重复');
+  assert.strictEqual(pValue > 0.01, true, '100,000 次均匀性 p 值过低：' + pValue);
+  assert.strictEqual(revRate >= 49.0 && revRate <= 51.0, true, '逆位比例偏离 50%：' + revRate.toFixed(2) + '%');
+
+  console.log(
+    '[PASS] 100,000 draws CSPRNG test: chi2=' + chi2.toFixed(2) +
+    ' (df=77), p=' + pValue.toFixed(4) +
+    ', reversed=' + revRate.toFixed(2) + '%' +
+    ', duplicates=' + duplicates +
+    ', min/max=' + minC + '/' + maxC + ' (exp ' + expected.toFixed(1) + ')' +
+    ', time=' + ms + 'ms'
+  );
+
+  // 2. 验证内置自检函数（完整 API）
+  const selfTest = RNG.runChiSquareSelfTest(10000);
+  assert.strictEqual(selfTest.passed, true, '内置 runChiSquareSelfTest(10000) 未通过：' + JSON.stringify(selfTest));
+  console.log('[PASS] Built-in runChiSquareSelfTest(10000): ' + JSON.stringify(selfTest));
+
+  // 3. 验证 drawThreeCards 手动选槽与全正位选项
+  const manual = RNG.drawThreeCards({ pickedSlots: [5, 31, 77], allowReversed: false });
+  assert.strictEqual(manual.cards.length, 3);
+  assert.strictEqual(manual.audit.uniqueCheck, true);
+  assert.strictEqual(manual.cards.every((c) => c.reversed === false), true);
+  console.log('[PASS] Manual ribbon pick & upright-only draw verified');
+}
+
+checkStaticSafety();
+checkCardsIntegrity();
+checkStatisticalUniformity();

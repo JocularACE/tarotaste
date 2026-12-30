@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="韦特三牌">
+  <meta name="theme-color" content="#141311" id="meta-theme-color">
+  <meta name="format-detection" content="telephone=no">
+  <title>韦特三牌 · TaroTaste</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 极简顶栏（48px） -->
+    <header class="topbar">
+      <button type="button" class="brand-btn" id="btn-brand-home" aria-label="返回起牌页">
+        <span class="brand-title">韦特三牌</span>
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-sub">离线版</span>
+      </button>
+      <nav class="topbar-actions" aria-label="辅助功能">
+        <button type="button" class="icon-btn" id="btn-open-history" aria-label="历史记录" title="历史记录">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5"></circle>
+            <polyline points="12 7.5 12 12 15.2 13.8"></polyline>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-open-rng" aria-label="随机校验" title="随机校验">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3.5l7 3v5.4c0 4.4-3 7.6-7 8.8-4-1.2-7-4.4-7-8.8V6.5l7-3z"></path>
+            <polyline points="8.8 12.2 11 14.4 15.4 9.8"></polyline>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-toggle-theme" aria-label="切换昼纸或墨案主题" title="切换主题">
+          <svg id="icon-theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <line x1="12" y1="3.5" x2="12" y2="5.5"></line>
+            <line x1="12" y1="18.5" x2="12" y2="20.5"></line>
+            <line x1="3.5" y1="12" x2="5.5" y2="12"></line>
+            <line x1="18.5" y1="12" x2="20.5" y2="12"></line>
+            <line x1="6" y1="6" x2="7.4" y2="7.4"></line>
+            <line x1="16.6" y1="16.6" x2="18" y2="18"></line>
+            <line x1="6" y1="18" x2="7.4" y2="16.6"></line>
+            <line x1="16.6" y1="7.4" x2="18" y2="6"></line>
+          </svg>
+          <svg id="icon-theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M20 14.2A8 8 0 1 1 9.8 4a6.4 6.4 0 0 0 10.2 10.2z"></path>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== 视图 1：起牌与选牌 ==================== -->
+      <section id="view-setup" class="view view-setup" aria-label="起牌与选牌">
+        <div class="setup-intro">
+          <div class="eyebrow">RIDER–WAITE–SMITH · 78 张全牌组</div>
+          <h1 class="setup-title">静下心，定下你的问题</h1>
+        </div>
+
+        <div class="question-box">
+          <label class="sr-only" for="input-question">此次想理清的问题（可选）</label>
+          <input
+            type="text"
+            id="input-question"
+            class="question-input"
+            maxlength="120"
+            placeholder="写下你的问题或保持默念（可选）"
+            autocomplete="off"
+          >
+          <button type="button" class="clear-btn" id="btn-clear-question" aria-label="清空问题" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <line x1="7" y1="7" x2="17" y2="17"></line>
+              <line x1="17" y1="7" x2="7" y2="17"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 牌阵分段选择 -->
+        <div class="spread-controls">
+          <div class="segmented" id="spread-selector" role="tablist" aria-label="选择三张牌阵">
+            <button type="button" class="seg-btn is-active" data-spread="decision" role="tab" aria-selected="true">核心决策</button>
+            <button type="button" class="seg-btn" data-spread="timeline" role="tab" aria-selected="false">时间之流</button>
+            <button type="button" class="seg-btn" data-spread="choice" role="tab" aria-selected="false">二选一</button>
+            <button type="button" class="seg-btn" data-spread="free" role="tab" aria-selected="false">自由三张</button>
+          </div>
+          <p class="spread-desc" id="spread-desc">看清当下局势、隐藏变量与最可行的推进方向。</p>
+        </div>
+
+        <!-- 逆位开关 -->
+        <div class="option-row">
+          <div class="option-meta">
+            <span class="option-label">包含逆位牌</span>
+            <span class="option-hint">每张独立 50% 概率倒置</span>
+          </div>
+          <button type="button" class="toggle-btn is-on" id="btn-toggle-reversed" role="switch" aria-checked="true" aria-label="包含逆位牌">
+            <span class="toggle-knob"></span>
+          </button>
+        </div>
+
+        <!-- 三张目标卡槽预览 -->
+        <div class="slots-panel" aria-label="三张牌位进度">
+          <div class="slots-header">
+            <span class="slots-caption">从下方牌带手动任选 3 张，或直接盲抽</span>
+            <span class="slots-count" id="slots-count">0 / 3</span>
+          </div>
+          <div class="slot-row" id="slot-preview-row">
+            <!-- 动态渲染 3 个牌槽 -->
+          </div>
+        </div>
+
+        <!-- 78 张实体感横向滑动牌带 -->
+        <div class="ribbon-section">
+          <div class="ribbon-viewport" id="deck-ribbon" role="region" aria-label="78张洗后牌带，左右滑动点选">
+            <div class="ribbon-track" id="deck-ribbon-track">
+              <!-- 动态渲染 78 张牌背按钮 -->
+            </div>
+          </div>
+          <div class="ribbon-foot">
+            <span class="mono-meta" id="shuffle-meta">已洗牌 · 78 张均已就绪</span>
+            <span class="mono-meta">左右轻滑选牌</span>
+          </div>
+        </div>
+
+        <!-- 主次操作行 -->
+        <div class="action-bar-setup">
+          <button type="button" class="btn btn-primary" id="btn-blind-draw">
+            <span>一键盲抽三张</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-reshuffle">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="17 2 21 6 17 10"></polyline>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <polyline points="7 22 3 18 7 14"></polyline>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+            <span>重新洗牌</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 视图 2：翻牌与精读 ==================== -->
+      <section id="view-reveal" class="view view-reveal" aria-label="翻牌与解牌" hidden>
+        <div class="reading-head">
+          <div class="reading-meta-line">
+            <span id="reveal-spread-name" class="reading-badge">核心决策</span>
+            <span id="reveal-time" class="mono-meta"></span>
+          </div>
+          <h1 id="reveal-question" class="reading-question" hidden></h1>
+        </div>
+
+        <!-- 三张牌并排舞台 -->
+        <div class="cards-stage" id="cards-stage">
+          <!-- 动态渲染 3 张 3D 可翻转塔罗牌 -->
+        </div>
+
+        <div class="reveal-prompt" id="reveal-prompt">
+          <span class="reveal-prompt-text">轻点牌面逐张揭开</span>
+          <button type="button" class="text-link-btn" id="btn-reveal-all">全部翻开</button>
+        </div>
+
+        <!-- 解牌正文（翻开后显示） -->
+        <div id="interpretation-panel" class="interpretation-panel" hidden>
+          <div class="interp-toolbar">
+            <div class="interp-tabs" role="tablist" aria-label="精读视图切换">
+              <button type="button" class="interp-tab is-active" id="tab-focus-single" role="tab" aria-selected="true">单牌聚焦</button>
+              <button type="button" class="interp-tab" id="tab-focus-all" role="tab" aria-selected="false">三牌全览</button>
+            </div>
+            <span class="mono-meta" id="interp-hint">点上方牌面切换</span>
+          </div>
+
+          <div id="card-detail-container" class="card-detail-container">
+            <!-- 动态渲染单张或全部三张精读内容 -->
+          </div>
+
+          <!-- 本地结构化格局分析 -->
+          <section class="analysis-section" aria-label="牌面格局分析">
+            <div class="section-rule">
+              <span>格局与结构</span>
+            </div>
+            <div class="analysis-stats" id="analysis-stats">
+              <!-- 大/小阿卡纳、正/逆分布 -->
+            </div>
+            <div class="element-bars" id="element-bars">
+              <!-- 四元素横条图 -->
+            </div>
+            <div class="analysis-notes" id="analysis-notes">
+              <!-- 文字提示 -->
+            </div>
+          </section>
+
+          <!-- 内联复盘笔记 -->
+          <section class="note-section" aria-label="复盘笔记" id="note-section" hidden>
+            <div class="section-rule">
+              <span>复盘笔记</span>
+              <span class="mono-meta" id="note-save-status">自动保存</span>
+            </div>
+            <textarea
+              id="input-note"
+              class="note-textarea"
+              rows="3"
+              placeholder="记录你的决定、直觉或事后验证结果……"
+            ></textarea>
+          </section>
+
+          <!-- 底部操作栏 -->
+          <div class="action-bar-reveal">
+            <button type="button" class="btn btn-primary" id="btn-copy-reading">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                <path d="M5 15V6a2 2 0 0 1 2-2h9"></path>
+              </svg>
+              <span id="copy-btn-label">复制解牌文本</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-toggle-note">
+              <span>复盘笔记</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-draw-again">
+              <span>再抽一组</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 遮罩与抽屉 -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+  <!-- 抽屉 1：历史记录 -->
+  <aside class="drawer" id="drawer-history" role="dialog" aria-modal="true" aria-labelledby="history-drawer-title" hidden>
+    <div class="drawer-handle" aria-hidden="true"></div>
+    <div class="drawer-header">
+      <div>
+        <h2 id="history-drawer-title" class="drawer-title">抽牌记录</h2>
+        <p class="drawer-sub" id="history-count-label">本地离线保存 · 0 条</p>
+      </div>
+      <div class="drawer-head-actions">
+        <button type="button" class="text-link-btn" id="btn-export-history">导出</button>
+        <button type="button" class="icon-btn" id="btn-close-history" aria-label="关闭历史记录">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="drawer-body" id="history-list">
+      <!-- 动态渲染历史列表 -->
+    </div>
+  </aside>
+
+  <!-- 抽屉 2：随机数校验 -->
+  <aside class="drawer" id="drawer-rng" role="dialog" aria-modal="true" aria-labelledby="rng-drawer-title" hidden>
+    <div class="drawer-handle" aria-hidden="true"></div>
+    <div class="drawer-header">
+      <div>
+        <h2 id="rng-drawer-title" class="drawer-title">随机数校验</h2>
+        <p class="drawer-sub">密码学安全随机源 · 拒绝采样去偏</p>
+      </div>
+      <button type="button" class="icon-btn" id="btn-close-rng" aria-label="关闭随机校验">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="audit-card" id="rng-audit-card">
+        <div class="audit-row">
+          <span class="audit-key">随机熵源</span>
+          <span class="audit-val mono">WebCrypto CSPRNG</span>
+        </div>
+        <div class="audit-row">
+          <span class="audit-key">抽取算法</span>
+          <span class="audit-val mono">Rejection + Fisher-Yates</span>
+        </div>
+        <div class="audit-row">
+          <span class="audit-key">零 Math.random</span>
+          <span class="audit-val status-pass">已禁用</span>
+        </div>
+        <div class="audit-row">
+          <span class="audit-key">最近抽牌时间</span>
+          <span class="audit-val mono" id="audit-timestamp">尚未抽牌</span>
+        </div>
+        <div class="audit-row">
+          <span class="audit-key">牌带索引</span>
+          <span class="audit-val mono" id="audit-slots">—</span>
+        </div>
+        <div class="audit-row">
+          <span class="audit-key">无放回唯一性</span>
+          <span class="audit-val mono" id="audit-unique">—</span>
+        </div>
+        <div class="audit-row">
+          <span class="audit-key">状态空间熵值</span>
+          <span class="audit-val mono" id="audit-entropy">—</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="btn-run-selftest">
+        运行 10,000 次均匀性自检
+      </button>
+
+      <div id="selftest-result" class="selftest-result" hidden>
+        <!-- 动态渲染自检统计结果 -->
+      </div>
+    </div>
+  </aside>
+
+  <script src="./src/rng.js"></script>
+  <script src="./src/cards-data.js"></script>
+  <script src="./src/card-art.js"></script>
+  <script src="./src/spreads.js"></script>
+  <script src="./src/app.js"></script>
+</body>
+</html>
